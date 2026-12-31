@@ -1,70 +1,46 @@
-import { useCallback } from 'react';
-import {
-  Text,
-  View,
-  Pressable,
-  StyleSheet,
-  TextStyle,
-  ViewStyle,
-} from 'react-native';
+import { Text, View, Pressable, StyleSheet } from 'react-native';
 import { useCalendarContext } from '../CalendarContext';
-import { getDateYear, getYearRange } from '../utils';
+import { getYearRange } from '../utils';
 
 const YearSelector: React.FC = () => {
-  const { currentDate, currentYear, onSelectYear, theme } =
-    useCalendarContext();
-  const selectedYear = getDateYear(currentDate);
-
-  const generateCells = useCallback(() => {
-    const years = getYearRange(currentYear);
-    const activeYear = getDateYear(currentDate);
-    const column = years.map((year) => {
-      const activeItemStyle: ViewStyle =
-        year === selectedYear
-          ? {
-              borderColor: theme?.selectedItemColor || '#0047FF',
-              backgroundColor: theme?.selectedItemColor || '#0047FF',
-            }
-          : year === activeYear
-            ? {
-                borderColor: theme?.selectedItemColor || '#0047FF',
-              }
-            : {};
-
-      const textStyle: TextStyle =
-        year === selectedYear
-          ? { color: '#fff', ...theme?.selectedTextStyle }
-          : year === activeYear
-            ? {
-                color: theme?.selectedItemColor || '#0047FF',
-                fontWeight: 'bold',
-              }
-            : { ...theme?.calendarTextStyle };
-
-      return (
-        <Pressable
-          key={year}
-          onPress={() => onSelectYear(year)}
-          style={styles.yearCell}
-          accessibilityRole="button"
-          accessibilityLabel={year.toString()}
-        >
-          <View
-            style={[styles.year, theme?.yearContainerStyle, activeItemStyle]}
-          >
-            <Text key={year} style={textStyle}>
-              {year}
-            </Text>
-          </View>
-        </Pressable>
-      );
-    });
-    return column;
-  }, [onSelectYear, selectedYear, currentYear, currentDate, theme]);
+  const { visibleMonth, yearPage, selectPage, theme } = useCalendarContext();
+  const selectedYear = visibleMonth.year();
+  const color = theme.selectedItemColor || '#0047FF';
 
   return (
     <View style={styles.container}>
-      <View style={styles.years}>{generateCells()}</View>
+      <View style={styles.years}>
+        {getYearRange(yearPage).map((year) => {
+          const active = year === selectedYear;
+          return (
+            <Pressable
+              key={year}
+              onPress={() => selectPage('year', year)}
+              style={styles.yearCell}
+              accessibilityRole="button"
+              accessibilityLabel={year.toString()}
+            >
+              <View
+                style={[
+                  styles.year,
+                  theme.yearContainerStyle,
+                  active && { borderColor: color, backgroundColor: color },
+                ]}
+              >
+                <Text
+                  style={
+                    active
+                      ? { color: '#fff', ...theme.selectedTextStyle }
+                      : theme.calendarTextStyle
+                  }
+                >
+                  {year}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 };

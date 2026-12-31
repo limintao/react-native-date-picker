@@ -1,10 +1,10 @@
 import {
   memo,
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useMemo,
-  useReducer,
   useRef,
+  useState,
 } from 'react';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -13,17 +13,18 @@ import relativeTime from 'dayjs/plugin/relativeTime';
 import localizedFormat from 'dayjs/plugin/localizedFormat';
 import 'dayjs/locale/zh-cn';
 import {
+  CALENDAR_FORMAT,
   getEndOfDay,
   getStartOfDay,
   areDatesOnSameDay,
   clampDate,
+  parseDateBoundary,
+  parseDateInput,
 } from './utils';
-import CalendarContext from './CalendarContext';
-import { CalendarViews, CalendarActionKind } from './enums';
+import CalendarContext, { type CalendarContextType } from './CalendarContext';
+import { useCalendarNavigation } from './useCalendarNavigation';
 import type {
   DateType,
-  CalendarAction,
-  LocalState,
   DatePickerBaseProps,
   CalendarThemeProps,
   HeaderProps,
@@ -93,7 +94,7 @@ const DateTimePicker: React.FC<
     startDate,
     endDate,
     dates,
-    format = 'YYYY-MM-DD HH:mm:ss',
+    format = CALENDAR_FORMAT,
     onChange,
     initialView = 'day',
     height,
@@ -101,19 +102,18 @@ const DateTimePicker: React.FC<
     columns = ['year', 'month', 'day'],
     ...rest
   } = props;
-  const minDate =
-    mode === 'wheel'
-      ? (suppliedMinDate ?? '1900-01-01 00:00:00')
-      : suppliedMinDate;
-  const maxDate =
-    mode === 'wheel'
-      ? (suppliedMaxDate ?? '2099-12-31 23:59:59.999')
-      : suppliedMaxDate;
   dayjs.locale(locale);
 
-  const initialCalendarView: CalendarViews = useMemo(
-    () => (mode !== 'single' && initialView === 'time' ? 'day' : initialView),
-    [mode, initialView]
+  const { minDate, maxDate } = useMemo(
+    () => ({
+      minDate:
+        parseDateBoundary(suppliedMinDate, format) ??
+        (mode === 'wheel' ? dayjs('1900-01-01') : undefined),
+      maxDate:
+        parseDateBoundary(suppliedMaxDate, format) ??
+        (mode === 'wheel' ? dayjs('2099-12-31').endOf('day') : undefined),
+    }),
+    [suppliedMinDate, suppliedMaxDate, format, mode]
   );
 
   const firstDay = useMemo(
@@ -124,61 +124,37 @@ const DateTimePicker: React.FC<
     [firstDayOfWeek]
   );
 
-  const initialState: LocalState = useMemo(() => {
-    let initialDate = dayjs();
-
-    if ((mode === 'single' || mode === 'wheel') && date != null) {
-      initialDate = dayjs(date);
-    }
-
-    if (mode === 'range' && startDate != null) {
-      initialDate = dayjs(startDate);
-    }
-
-    if (mode === 'multiple' && dates && dates.length > 0) {
-      initialDate = dayjs(dates[0]);
-    }
-
-    initialDate = clampDate(initialDate, minDate, maxDate);
-
-    let _date = (date != null ? dayjs(date) : date) as DateType;
-
-    if (_date != null && maxDate != null && dayjs(_date).isAfter(maxDate)) {
-      _date = dayjs(maxDate);
-    }
-
-    if (_date != null && minDate != null && dayjs(_date).isBefore(minDate)) {
-      _date = dayjs(minDate);
-    }
-
-    let start = (startDate != null ? dayjs(startDate) : startDate) as DateType;
-
-    if (start != null && maxDate != null && dayjs(start).isAfter(maxDate)) {
-      start = dayjs(maxDate);
-    }
-
-    if (start != null && minDate != null && dayjs(start).isBefore(minDate)) {
-      start = dayjs(minDate);
-    }
-
-    let end = (endDate != null ? dayjs(endDate) : endDate) as DateType;
-
-    if (end != null && maxDate != null && dayjs(end).isAfter(maxDate)) {
-      end = dayjs(maxDate);
-    }
-
-    if (end != null && minDate != null && dayjs(end).isBefore(minDate)) {
-      end = dayjs(minDate);
-    }
-
+  const { input, dateValue } = useMemo(() => {
+    const parsed =
+      mode === 'single' || mode === 'wheel'
+        ? parseDateInput(date, format)
+        : undefined;
+    const suppliedDate =
+      mode === 'single' && !timePicker ? parsed?.startOf('day') : parsed;
+    const bounded = (parsed?: dayjs.Dayjs) =>
+      parsed && clampDate(parsed, minDate, maxDate);
+    const single = bounded(suppliedDate);
+    const start =
+      mode === 'range' ? bounded(parseDateInput(startDate, format)) : undefined;
+    const end =
+      mode === 'range' ? bounded(parseDateInput(endDate, format)) : undefined;
+    const multiple =
+      mode === 'multiple'
+        ? (dates ?? [])
+            .map((value) => parseDateInput(value, format))
+            .filter(dayjs.isDayjs)
+        : [];
     return {
-      date: _date,
-      startDate: start,
-      endDate: end,
-      dates,
-      calendarView: initialCalendarView,
-      currentDate: initialDate,
-      currentYear: initialDate.year(),
+      // Compare before clamping: a new limit is not a parent edit. Keep explicit clears distinct.
+      dateValue: suppliedDate?.valueOf() ?? date,
+      input: {
+        mode,
+        date: single,
+        startDate: start,
+        endDate: end,
+        dates: multiple,
+        timeDate: single ?? start ?? clampDate(multiple[0], minDate, maxDate),
+      },
     };
   }, [
     mode,
@@ -186,340 +162,191 @@ const DateTimePicker: React.FC<
     startDate,
     endDate,
     dates,
+    format,
+    timePicker,
     minDate,
     maxDate,
-    initialCalendarView,
   ]);
 
-  const [state, dispatch] = useReducer(
-    (prevState: LocalState, action: CalendarAction) => {
-      switch (action.type) {
-        case CalendarActionKind.SET_CALENDAR_VIEW:
-          return {
-            ...prevState,
-            calendarView: action.payload,
-          };
-        case CalendarActionKind.CHANGE_CURRENT_DATE:
-          return {
-            ...prevState,
-            currentDate: action.payload,
-          };
-        case CalendarActionKind.CHANGE_CURRENT_YEAR:
-          return {
-            ...prevState,
-            currentYear: action.payload,
-          };
-        case CalendarActionKind.CHANGE_SELECTED_DATE:
-          const { date: selectDate } = action.payload;
-          return {
-            ...prevState,
-            date: selectDate,
-            currentDate: selectDate ?? prevState.currentDate,
-          };
-        case CalendarActionKind.CHANGE_SELECTED_RANGE:
-          const { startDate: start, endDate: end } = action.payload;
-          return {
-            ...prevState,
-            startDate: start,
-            endDate: end,
-          };
-        case CalendarActionKind.CHANGE_SELECTED_MULTIPLE:
-          const { dates: selectedDates } = action.payload;
-          return {
-            ...prevState,
-            dates: selectedDates,
-          };
-        default:
-          return prevState;
-      }
-    },
-    initialState
-  );
+  const canEditTime = mode === 'single' && timePicker;
+  const { focusDate, ...navigation } = useCalendarNavigation({
+    initialDate: input.timeDate,
+    initialView,
+    canEditTime,
+    minDate,
+    maxDate,
+  });
 
-  const stateRef = useRef(state);
-  stateRef.current = state;
+  const [selection, setSelection] = useState(input);
+  // Render the new mode with its own selection from the first layout.
+  if (selection.mode !== mode) {
+    setSelection(input);
+    if (mode !== 'wheel') {
+      const first = input.date ?? input.startDate ?? input.dates[0];
+      focusDate(
+        first
+          ? input.timeDate
+          : clampDate(navigation.visibleMonth, minDate, maxDate)
+      );
+    }
+  }
 
-  useEffect(() => {
-    if (mode === 'single') {
-      let newDate =
-        date == null
-          ? date
-          : clampDate(
-              timePicker ? date : getStartOfDay(date),
-              minDate,
-              maxDate
-            );
-
-      if (
-        newDate != null &&
-        maxDate != null &&
-        dayjs(newDate).isAfter(maxDate)
-      ) {
-        newDate = dayjs(maxDate);
-      }
-      if (
-        newDate != null &&
-        minDate != null &&
-        dayjs(newDate).isBefore(minDate)
-      ) {
-        newDate = dayjs(minDate);
-      }
-
-      dispatch({
-        type: CalendarActionKind.CHANGE_SELECTED_DATE,
-        payload: { date: newDate },
-      });
-    } else if (mode === 'range') {
-      let start = startDate != null ? dayjs(startDate) : startDate;
-
-      if (start != null && maxDate != null && dayjs(start).isAfter(maxDate)) {
-        start = dayjs(maxDate);
-      }
-      if (start != null && minDate != null && dayjs(start).isBefore(minDate)) {
-        start = dayjs(minDate);
-      }
-
-      let end = endDate != null ? dayjs(endDate) : endDate;
-
-      if (end != null && maxDate != null && dayjs(end).isAfter(maxDate)) {
-        end = dayjs(maxDate);
-      }
-      if (end != null && minDate != null && dayjs(end).isBefore(minDate)) {
-        end = dayjs(minDate);
-      }
-      dispatch({
-        type: CalendarActionKind.CHANGE_SELECTED_RANGE,
-        payload: {
-          startDate: start,
-          endDate: end,
-        },
-      });
-    } else if (mode === 'multiple')
-      dispatch({
-        type: CalendarActionKind.CHANGE_SELECTED_MULTIPLE,
-        payload: { dates },
-      });
-    else if (mode === 'wheel')
-      dispatch({
-        type: CalendarActionKind.CHANGE_SELECTED_DATE,
-        payload: {
-          date: clampDate(
-            date ?? stateRef.current.currentDate,
-            minDate,
-            maxDate
-          ),
-        },
-      });
-  }, [mode, date, startDate, endDate, dates, minDate, timePicker, maxDate]);
-
-  const setCalendarView = useCallback((view: CalendarViews) => {
-    dispatch({ type: CalendarActionKind.SET_CALENDAR_VIEW, payload: view });
+  const previousDateValue = useRef(dateValue);
+  // Consecutive wheel events can arrive before React renders the first edit.
+  const latest = useRef(input);
+  const saveSelection = useCallback((next: typeof input) => {
+    latest.current = next;
+    setSelection(next);
   }, []);
 
+  useLayoutEffect(() => {
+    const previous = latest.current;
+    const dateChanged = previousDateValue.current !== dateValue;
+    previousDateValue.current = dateValue;
+    if (previous === input) return;
+    if (previous.mode !== mode) {
+      latest.current = input;
+      return;
+    }
+
+    let next = input;
+    if (mode === 'single' || mode === 'wheel') {
+      // New bounds constrain the local edit, but do not restart the clock.
+      // Clearing a single date explicitly starts a new default at that instant.
+      if (!dateChanged || (mode === 'wheel' && !input.date)) {
+        const timeDate = clampDate(previous.timeDate, minDate, maxDate);
+        next = {
+          ...input,
+          date: previous.date && timeDate,
+          timeDate,
+        };
+      }
+      // A controlled echo already matches the edit applied in the event handler.
+      if (
+        next.date?.valueOf() === previous.date?.valueOf() &&
+        next.timeDate.valueOf() === previous.timeDate.valueOf()
+      )
+        return;
+    }
+
+    // Parent feedback for a time edit or an existing range keeps the page open.
+    const first = next.date ?? next.startDate ?? next.dates[0];
+    const previousFirst =
+      previous.date ?? previous.startDate ?? previous.dates[0];
+    if (mode !== 'wheel' && first && !areDatesOnSameDay(first, previousFirst)) {
+      focusDate(next.timeDate);
+    }
+    saveSelection(next);
+  }, [input, dateValue, mode, minDate, maxDate, focusDate, saveSelection]);
+
   const commitSingleDate = useCallback(
-    (datetime: DateType) => {
+    (datetime: dayjs.Dayjs, source: 'day' | 'wheel') => {
       const next = clampDate(datetime, minDate, maxDate);
-      // Update the event-time snapshot before another column can commit.
-      stateRef.current = { ...stateRef.current, date: next, currentDate: next };
-      dispatch({
-        type: CalendarActionKind.CHANGE_SELECTED_DATE,
-        payload: { date: next },
-      });
+      // Several columns may settle against the same limit before the next render.
+      if (
+        source === 'wheel' &&
+        next.valueOf() === latest.current.timeDate.valueOf()
+      )
+        return;
+      saveSelection({ ...latest.current, date: next, timeDate: next });
       if (mode === 'single' || mode === 'wheel')
         (onChange as SingleChange)?.({ mode, date: next.format(format) });
     },
-    [minDate, maxDate, mode, onChange, format]
+    [minDate, maxDate, mode, onChange, format, saveSelection]
   );
 
-  const onSelectDatePart = useCallback(
-    (part: 'date' | 'hour' | 'minute' | 'second', value: number) => {
-      commitSingleDate(dayjs(stateRef.current.currentDate)[part](value));
+  const onSelectDatePart = useCallback<CalendarContextType['onSelectDatePart']>(
+    (part, value) => {
+      commitSingleDate(latest.current.timeDate[part](value), 'wheel');
     },
     [commitSingleDate]
   );
 
   const onSelectDate = useCallback(
-    (datetime: DateType) => {
+    (datetime: string) => {
       if (mode === 'single') {
-        const newDate = timePicker ? datetime : getStartOfDay(datetime);
-
-        commitSingleDate(newDate);
+        const time = latest.current.timeDate;
+        const newDate = timePicker
+          ? dayjs(datetime)
+              .hour(time.hour())
+              .minute(time.minute())
+              .second(time.second())
+          : getStartOfDay(datetime);
+        focusDate(newDate);
+        commitSingleDate(newDate, 'day');
       } else if (mode === 'range') {
-        const sd = stateRef.current.startDate;
-        const ed = stateRef.current.endDate;
-        const newDate = dayjs(datetime);
-
-        let newDateRang: Parameters<RangeChange>[0] = {
-          mode,
-          startDate: getStartOfDay(sd || newDate).format(format),
-          endDate: ed ? getEndOfDay(ed).format(format) : undefined,
-        };
-        if (newDate.isSame(sd, 'date') || newDate.isSame(ed, 'date') || !sd) {
-          newDateRang.endDate = undefined;
-          newDateRang.startDate = getStartOfDay(newDate).format(format);
-        } else if (newDate.isAfter(sd)) {
-          if (ed && newDate.isBefore(ed))
-            newDateRang.startDate = getStartOfDay(newDate).format(format);
-          else newDateRang.endDate = getEndOfDay(newDate).format(format);
-        } else {
-          newDateRang.startDate = getStartOfDay(newDate).format(format);
-          if (!ed) newDateRang.endDate = getEndOfDay(sd).format(format);
+        const { startDate, endDate } = latest.current;
+        const newDate = getStartOfDay(datetime);
+        let start = newDate;
+        let end = endDate?.endOf('day');
+        if (
+          !startDate ||
+          areDatesOnSameDay(newDate, startDate) ||
+          areDatesOnSameDay(newDate, endDate)
+        ) {
+          end = undefined;
+        } else if (newDate.isBefore(startDate)) {
+          end = end ?? getEndOfDay(startDate);
+        } else if (!endDate || newDate.isAfter(endDate)) {
+          start = getStartOfDay(startDate);
+          end = getEndOfDay(newDate);
         }
 
-        dispatch({
-          type: CalendarActionKind.CHANGE_SELECTED_RANGE,
-          payload: newDateRang,
+        saveSelection({ ...latest.current, startDate: start, endDate: end });
+        (onChange as RangeChange)?.({
+          mode,
+          startDate: start.format(format),
+          endDate: end?.format(format),
         });
-
-        (onChange as RangeChange)?.(newDateRang);
       } else if (mode === 'multiple') {
-        const safeDates = (stateRef.current.dates as DateType[]) || [];
+        const { dates } = latest.current;
         const newDate = getStartOfDay(datetime);
 
-        const exists = safeDates.some((ed) => areDatesOnSameDay(ed, newDate));
-
+        const exists = dates.some((d) => areDatesOnSameDay(d, newDate));
         const newDates = exists
-          ? safeDates.filter((ed) => !areDatesOnSameDay(ed, newDate))
-          : [...safeDates, newDate];
+          ? dates.filter((d) => !areDatesOnSameDay(d, newDate))
+          : [...dates, newDate];
+        newDates.sort((a, b) => a.valueOf() - b.valueOf());
 
-        newDates.sort((a, b) => (dayjs(a).isAfter(dayjs(b)) ? 1 : -1));
-
-        const newDatesObj = {
+        saveSelection({ ...latest.current, dates: newDates });
+        (onChange as MultiChange)?.({
           mode,
-          dates: newDates.map((d) => dayjs(d).format(format)),
+          dates: newDates.map((d) => d.format(format)),
           datePressed: newDate.format(format),
-          change: (exists
-            ? 'removed'
-            : 'added') as Parameters<MultiChange>[0]['change'],
-        };
-
-        dispatch({
-          type: CalendarActionKind.CHANGE_SELECTED_MULTIPLE,
-          payload: newDatesObj,
-        });
-
-        (onChange as MultiChange)?.(newDatesObj);
-      } else if (mode === 'wheel') {
-        commitSingleDate(datetime);
-      }
-    },
-    [format, mode, timePicker, onChange, commitSingleDate]
-  );
-
-  const onSelectMonth = useCallback(
-    (month: number) => {
-      const next = clampDate(
-        dayjs(stateRef.current.currentDate).month(month),
-        minDate,
-        maxDate
-      );
-      if (mode === 'single' || mode === 'wheel') commitSingleDate(next);
-      else {
-        stateRef.current = { ...stateRef.current, currentDate: next };
-        dispatch({
-          type: CalendarActionKind.CHANGE_CURRENT_DATE,
-          payload: next,
+          change: exists ? 'removed' : 'added',
         });
       }
-      if (mode !== 'wheel') setCalendarView('day');
     },
-    [minDate, maxDate, mode, commitSingleDate, setCalendarView]
-  );
-
-  const onSelectYear = useCallback(
-    (year: number) => {
-      const next = clampDate(
-        dayjs(stateRef.current.currentDate).year(year),
-        minDate,
-        maxDate
-      );
-      if (mode === 'single' || mode === 'wheel') commitSingleDate(next);
-      else {
-        stateRef.current = { ...stateRef.current, currentDate: next };
-        dispatch({
-          type: CalendarActionKind.CHANGE_CURRENT_DATE,
-          payload: next,
-        });
-      }
-      if (mode !== 'wheel') setCalendarView('day');
-    },
-    [minDate, maxDate, mode, commitSingleDate, setCalendarView]
-  );
-
-  const onChangeMonth = useCallback((month: number) => {
-    const newDate = dayjs(stateRef.current.currentDate).add(month, 'month');
-    dispatch({
-      type: CalendarActionKind.CHANGE_CURRENT_DATE,
-      payload: dayjs(newDate),
-    });
-  }, []);
-
-  const onChangeYear = useCallback((year: number) => {
-    dispatch({
-      type: CalendarActionKind.CHANGE_CURRENT_YEAR,
-      payload: year,
-    });
-  }, []);
-
-  const baseContextValue = useMemo(
-    () => ({
-      columns,
-      mode,
-      locale,
-      timePicker,
-      minDate,
-      maxDate,
-      displayFullDays,
-      firstDayOfWeek: firstDay,
-      height,
-      theme: { selectedItemColor: '#0047FF', ...rest },
-    }),
     [
-      columns,
+      format,
       mode,
-      locale,
       timePicker,
-      minDate,
-      maxDate,
-      displayFullDays,
-      firstDay,
-      height,
-      rest,
+      onChange,
+      commitSingleDate,
+      focusDate,
+      saveSelection,
     ]
   );
 
-  const handlerContextValue = useMemo(
-    () => ({
-      setCalendarView,
-      onSelectDate,
-      onSelectDatePart,
-      onSelectMonth,
-      onSelectYear,
-      onChangeMonth,
-      onChangeYear,
-    }),
-    [
-      setCalendarView,
-      onSelectDate,
-      onSelectDatePart,
-      onSelectMonth,
-      onSelectYear,
-      onChangeMonth,
-      onChangeYear,
-    ]
-  );
-
-  const memoizedValue = useMemo(
-    () => ({
-      ...state,
-      ...baseContextValue,
-      ...handlerContextValue,
-    }),
-    [state, baseContextValue, handlerContextValue]
-  );
+  const value: CalendarContextType = {
+    ...navigation,
+    ...selection,
+    onSelectDate,
+    onSelectDatePart,
+    columns,
+    mode,
+    locale,
+    timePicker: canEditTime,
+    minDate,
+    maxDate,
+    displayFullDays,
+    firstDayOfWeek: firstDay,
+    height,
+    theme: { selectedItemColor: '#0047FF', ...rest },
+  };
 
   return (
-    <CalendarContext.Provider value={memoizedValue}>
+    <CalendarContext.Provider value={value}>
       {mode !== 'wheel' ? (
         <Calendar
           buttonPrevIcon={buttonPrevIcon}

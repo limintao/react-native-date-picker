@@ -1,6 +1,7 @@
 {
   "name": "react-native-dates-picker",
   "version": "0.3.0",
+  "packageManager": "yarn@1.22.22",
   "description": "Customizable date picker for React Native",
   "main": "./lib/commonjs/index.js",
   "module": "./lib/module/index.js",
@@ -21,19 +22,22 @@
     "!android/gradlew.bat",
     "!android/local.properties",
     "!**/__tests__",
+    "!**/tests",
     "!**/__fixtures__",
     "!**/__mocks__",
     "!**/.*"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "lint": "eslint . --fix",
+    "test": "jest --runInBand",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
     "prepack": "bob build",
     "release:patch": "release-it patch",
     "release:minor": "release-it minor",
     "release:major": "release-it major",
     "example": "cd example && yarn start",
-    "bootstrap": "yarn example && yarn install",
+    "bootstrap": "yarn install --frozen-lockfile && yarn --cwd example install --frozen-lockfile",
     "prettier": "prettier --write ."
   },
   "keywords": [
@@ -64,7 +68,7 @@
   ],
   "repository": "https://github.com/limintao/react-native-date-picker.git",
   "author": "Li Min Tao <litude7@gmail.com> (https://github.com/limintao)",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "bugs": {
     "url": "https://github.com/limintao/react-native-date-picker.git/issues"
   },
@@ -73,13 +77,19 @@
     "registry": "https://registry.npmjs.org/"
   },
   "devDependencies": {
+    "@babel/core": "^7.25.2",
     "@commitlint/config-conventional": "^17.0.2",
     "@evilmartians/lefthook": "^1.2.2",
     "@react-native-community/eslint-config": "^3.0.2",
+    "@react-native/babel-preset": "0.76.9",
     "@release-it/conventional-changelog": "^11.0.0",
+    "@testing-library/react-native": "^13.3.3",
+    "@types/jest": "^29.5.14",
     "@types/react": "^18.3.0",
     "@types/react-native": "0.70.0",
     "@types/react-test-renderer": "^18.0.5",
+    "@typescript-eslint/parser": "^8.79.0",
+    "babel-jest": "^29.7.0",
     "commitlint": "^17.0.2",
     "del-cli": "^5.0.0",
     "eslint": "^9.20.0",
@@ -87,6 +97,7 @@
     "eslint-plugin-prettier": "^5.2.0",
     "eslint-plugin-react-hooks": "^5.0.0",
     "eslint-plugin-react-native": "^5.0.0",
+    "jest": "^29.7.0",
     "pod-install": "^1.0.0",
     "prettier": "^3.8.0",
     "react": "^18.3.0",

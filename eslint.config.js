@@ -13,7 +13,7 @@ module.exports = [
     ],
   },
   {
-    files: ['src/**/*.{js,jsx,ts,tsx}'],
+    files: ['{src,tests}/**/*.{js,jsx,ts,tsx}'],
     plugins: {
       prettier,
       'react-hooks': reactHooks,

@@ -1,72 +1,20 @@
-import { useCallback } from 'react';
 import { Text, View, StyleSheet } from 'react-native';
 import { useCalendarContext } from '../CalendarContext';
 import { CONTAINER_HEIGHT } from '../enums';
-import { getParsedDate } from '../utils';
-import Wheel from './WheelPicker/Wheel';
-
-function createNumberList(num: number) {
-  return new Array(num).fill(0).map((_, index) => ({
-    text: index.toString().padStart(2, '0'),
-    value: index,
-  }));
-}
-
-const hours = createNumberList(24);
-const minutes = createNumberList(60);
-const seconds = createNumberList(60);
+import WheelSelector from './WheelSelector';
 
 const TimeSelector: React.FC = () => {
-  const { date, currentDate, onSelectDatePart, theme } = useCalendarContext();
-  const { hour, minute, second } = getParsedDate(date ?? currentDate);
-
-  const handleChange = useCallback(
-    (value: number, type: 'hour' | 'minute' | 'second') => {
-      onSelectDatePart(type, value);
-    },
-    [onSelectDatePart]
-  );
+  const { theme } = useCalendarContext();
+  const separator = [styles.timePickerText, theme.wheelPickerTextStyle];
 
   return (
     <View style={styles.container}>
       <View style={styles.timePickerContainer}>
-        <View style={styles.wheelContainer}>
-          <Wheel
-            value={hour}
-            items={hours}
-            onChange={(value) => handleChange(value, 'hour')}
-          />
-        </View>
-        <Text
-          style={{
-            ...styles.timePickerText,
-            ...theme?.wheelPickerTextStyle,
-          }}
-        >
-          :
-        </Text>
-        <View style={styles.wheelContainer}>
-          <Wheel
-            value={minute}
-            items={minutes}
-            onChange={(value) => handleChange(value, 'minute')}
-          />
-        </View>
-        <Text
-          style={{
-            ...styles.timePickerText,
-            ...theme?.wheelPickerTextStyle,
-          }}
-        >
-          :
-        </Text>
-        <View style={styles.wheelContainer}>
-          <Wheel
-            value={second}
-            items={seconds}
-            onChange={(value) => handleChange(value, 'second')}
-          />
-        </View>
+        <WheelSelector type="hour" />
+        <Text style={separator}>:</Text>
+        <WheelSelector type="minute" />
+        <Text style={separator}>:</Text>
+        <WheelSelector type="second" />
       </View>
     </View>
   );
@@ -77,9 +25,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  wheelContainer: {
-    flex: 1,
   },
   timePickerContainer: {
     flexDirection: 'row',

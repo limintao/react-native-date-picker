@@ -1,5 +1,5 @@
 import type { Dayjs } from 'dayjs';
-import type { CalendarActionKind, CalendarViews } from './enums';
+import type { CalendarViews } from './enums';
 import type { TextStyle, ViewStyle } from 'react-native';
 import type { ReactNode } from 'react';
 
@@ -8,21 +8,6 @@ export type DateType = string | number | Dayjs | Date | null | undefined;
 export type ModeType = 'single' | 'range' | 'multiple' | 'wheel';
 
 export type HeaderButtonPositions = 'around' | 'right' | 'left';
-
-export type LocalState = {
-  date: DateType;
-  startDate: DateType;
-  endDate: DateType;
-  dates?: DateType[];
-  calendarView: CalendarViews;
-  currentDate: DateType; // used for latest state of calendar based on Month and Year
-  currentYear: number;
-};
-
-export type CalendarAction = {
-  type: CalendarActionKind;
-  payload: any;
-};
 
 export type CalendarThemeProps = {
   format?: string;

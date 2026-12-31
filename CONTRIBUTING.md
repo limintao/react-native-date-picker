@@ -4,33 +4,40 @@ Contributions are always welcome, no matter how large or small!
 
 ## Development workflow
 
-To get started with the project, run `yarn` in the root directory to install the required dependencies for each package:
+Use Node.js 22.24.0 for development and Yarn Classic 1.22.22. From a clean checkout, run these commands at the repository root:
 
 ```sh
-yarn
+nvm install
+nvm use
+corepack enable yarn
+yarn --version
+yarn bootstrap
 ```
 
-> While it's possible to use [`npm`](https://github.com/npm/cli), the tooling is built around [`yarn`](https://classic.yarnpkg.com/), so you'll have an easier time if you use `yarn` for development.
+`nvm` reads `.nvmrc`, and Corepack uses the Yarn version in `package.json`. If you manage Node and Yarn another way, verify their versions before running `yarn bootstrap`. The library's minimum Node version remains 20.19.0.
+
+`yarn bootstrap` installs the root and `example/` dependencies in sequence with `--frozen-lockfile`, then exits. Both `yarn.lock` files must be up to date. Plain `yarn` installs only the root dependencies.
 
 While developing, you can run the [example app](/example/) to test your changes. Any changes you make in your library's JavaScript code will be reflected in the example app without a rebuild. If you change any native code, then you'll need to rebuild the example app.
 
-To start the packager:
+To start Expo, run the following command and press `w` to open the web example:
 
 ```sh
 yarn example
 ```
 
-Make sure your code passes TypeScript and ESLint. Run the following to verify:
+Run the type checker, read-only linter and Jest suite before sending a change:
 
 ```sh
-yarn typecheck
-yarn lint
+npm run typecheck
+npm run lint
+npm test
 ```
 
 To fix formatting errors, run the following:
 
 ```sh
-yarn lint --fix
+npm run lint:fix
 ```
 
 ### Commit message convention
@@ -49,9 +56,9 @@ Our pre-commit hooks verify that your commit message matches this format when co
 
 [ESLint](https://eslint.org/), [Prettier](https://prettier.io/), [TypeScript](https://www.typescriptlang.org/)
 
-We use [TypeScript](https://www.typescriptlang.org/) for type checking, [ESLint](https://eslint.org/) with [Prettier](https://prettier.io/) for linting and formatting the code.
+`npm test` runs [Jest](https://jestjs.io/) once with the React Native preset. Component tests use [React Native Testing Library](https://callstack.github.io/react-native-testing-library/). To run a single file, use `npm test -- tests/DateTimePicker.test.tsx`.
 
-Our pre-commit hooks verify that the linter and tests pass when committing.
+For a manual check, use Single mode with Time Picker off. Choose 2024, February and day 29. Verify that 29 is highlighted and the footer shows February 29, 2024 in the selected locale. The `onChange` argument should be `{ mode: 'single', date: '2024-02-29 00:00:00' }`.
 
 ### Publishing to npm
 
@@ -71,10 +78,12 @@ yarn release:major
 
 The `package.json` file contains various scripts for common tasks:
 
-- `yarn bootstrap`: setup project by installing all dependencies and pods.
+- `yarn bootstrap`: install the locked library and example dependencies.
 - `yarn typecheck`: type-check files with TypeScript.
-- `yarn lint`: lint files with ESLint.
-- `yarn example`: start the Metro server for the example app.
+- `yarn lint`: check files with ESLint without modifying them.
+- `yarn lint:fix`: apply ESLint fixes.
+- `yarn test`: run the test suite once.
+- `yarn example`: start Expo for the example app.
 
 ### Sending a pull request
 

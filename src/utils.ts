@@ -1,9 +1,60 @@
 import dayjs from 'dayjs';
+import customParseFormat from 'dayjs/plugin/customParseFormat.js';
 import type { DateType, IDayObject, PickerOption } from './types';
+
+dayjs.extend(customParseFormat);
 
 export const CALENDAR_FORMAT = 'YYYY-MM-DD HH:mm:ss';
 export const DATE_FORMAT = 'YYYY-MM-DD';
 export const YEAR_PAGE_SIZE = 12;
+
+// Only complete dates can round-trip. Ignore literal text and time-only LT/LTS.
+function hasCalendarDate(format: string) {
+  const tokens = format.replace(/\[[^\]]*\]|LTS?/g, '');
+  return (
+    /[Ll]/.test(tokens) ||
+    (tokens.includes('YY') && tokens.includes('M') && tokens.includes('D'))
+  );
+}
+
+// Limit the fallback to year-first dates, optionally with a clock and offset.
+const standardDate = /^(\d{4})([-/]?)(\d{2})\2(\d{2})(.*)$/;
+const standardTime =
+  /^[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/i;
+
+export function parseDateInput(
+  value: DateType,
+  format: string
+): dayjs.Dayjs | undefined {
+  if (value == null || value === '') return undefined;
+  if (typeof value !== 'string') {
+    const date = dayjs(value);
+    return date.isValid() ? date : undefined;
+  }
+
+  if (hasCalendarDate(format)) {
+    const date = dayjs(value, format, true);
+    if (date.isValid()) return date;
+  }
+
+  const match = standardDate.exec(value);
+  if (!match) return undefined;
+  const [, year, , month, day, time] = match;
+  const calendar = `${year}-${month}-${day}`;
+  const date = dayjs(calendar, DATE_FORMAT, true);
+  if (!date.isValid()) return undefined;
+  if (!time) return date;
+  if (!standardTime.test(time)) return undefined;
+  const instant = dayjs(`${calendar}T${time.slice(1)}`);
+  return instant.isValid() ? instant : undefined;
+}
+
+export function parseDateBoundary(value: DateType, format: string) {
+  if (value == null) return undefined;
+  const date = parseDateInput(value, format);
+  if (!date) throw new Error('Invalid date or date boundary');
+  return date;
+}
 
 export const getMonths = () => dayjs.months();
 
@@ -35,10 +86,13 @@ export const getToday = () => dayjs().format(DATE_FORMAT);
 export function areDatesOnSameDay(a: DateType, b: DateType) {
   if (a == null || b == null) return false;
 
-  const date_a = dayjs(a).format(DATE_FORMAT);
-  const date_b = dayjs(b).format(DATE_FORMAT);
-
-  return date_a === date_b;
+  const left = dayjs.isDayjs(a) ? a : dayjs(a);
+  const right = dayjs.isDayjs(b) ? b : dayjs(b);
+  return (
+    left.year() === right.year() &&
+    left.month() === right.month() &&
+    left.date() === right.date()
+  );
 }
 
 export function isDateBetween(

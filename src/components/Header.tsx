@@ -1,38 +1,31 @@
-import { useCallback } from 'react';
 import { View, Text, Pressable, StyleSheet, Image } from 'react-native';
-import dayjs from 'dayjs';
 import { useCalendarContext } from '../CalendarContext';
 import type { HeaderProps } from '../types';
-import { getDateYear, getYearRange, YEAR_PAGE_SIZE } from '../utils';
+import { getYearRange } from '../utils';
 
 const Header: React.FC<HeaderProps> = ({ buttonPrevIcon, buttonNextIcon }) => {
   const {
-    mode,
-    date,
-    currentDate,
-    currentYear,
-    onChangeMonth,
-    onChangeYear,
+    timeDate,
+    visibleMonth,
+    yearPage,
+    movePage,
     calendarView,
-    setCalendarView,
+    toggleView,
     theme,
     locale,
     timePicker,
   } = useCalendarContext();
 
-  const currentMonthText = dayjs(currentDate).locale(locale).format('MMMM');
+  const currentMonthText = visibleMonth.locale(locale).format('MMMM');
+  const yearText = visibleMonth.format('YYYY');
+  const years = calendarView === 'year' ? getYearRange(yearPage) : null;
+  const showTime = timePicker && calendarView !== 'year';
+  const timeText = showTime ? timeDate.format('HH:mm:ss') : '';
 
   const renderPrevButton = (
     <Pressable
       disabled={calendarView === 'time'}
-      onPress={() =>
-        calendarView === 'day'
-          ? onChangeMonth(-1)
-          : calendarView === 'month'
-            ? onChangeYear(currentYear - 1)
-            : calendarView === 'year' &&
-              onChangeYear(currentYear - YEAR_PAGE_SIZE)
-      }
+      onPress={() => movePage(-1)}
       accessibilityRole="button"
       accessibilityLabel="Prev"
     >
@@ -59,14 +52,7 @@ const Header: React.FC<HeaderProps> = ({ buttonPrevIcon, buttonNextIcon }) => {
   const renderNextButton = (
     <Pressable
       disabled={calendarView === 'time'}
-      onPress={() =>
-        calendarView === 'day'
-          ? onChangeMonth(1)
-          : calendarView === 'month'
-            ? onChangeYear(currentYear + 1)
-            : calendarView === 'year' &&
-              onChangeYear(currentYear + YEAR_PAGE_SIZE)
-      }
+      onPress={() => movePage(1)}
       accessibilityRole="button"
       accessibilityLabel="Next"
     >
@@ -90,40 +76,23 @@ const Header: React.FC<HeaderProps> = ({ buttonPrevIcon, buttonNextIcon }) => {
     </Pressable>
   );
 
-  const yearSelector = useCallback(() => {
-    const years = getYearRange(currentYear);
-    return (
-      <Pressable
-        onPress={() => {
-          setCalendarView(calendarView === 'year' ? 'day' : 'year');
-          onChangeYear(getDateYear(currentDate));
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={dayjs(currentDate).format('YYYY')}
-      >
-        <View style={[styles.textContainer, theme?.headerTextContainerStyle]}>
-          <Text style={[styles.text, theme?.headerTextStyle]}>
-            {calendarView === 'year'
-              ? `${years[0]} - ${years[years.length - 1]}`
-              : dayjs(currentDate).format('YYYY')}
-          </Text>
-        </View>
-      </Pressable>
-    );
-  }, [
-    calendarView,
-    currentDate,
-    currentYear,
-    setCalendarView,
-    onChangeYear,
-    theme,
-  ]);
+  const yearSelector = (
+    <Pressable
+      onPress={() => toggleView('year')}
+      accessibilityRole="button"
+      accessibilityLabel={yearText}
+    >
+      <View style={[styles.textContainer, theme?.headerTextContainerStyle]}>
+        <Text style={[styles.text, theme?.headerTextStyle]}>
+          {years ? `${years[0]} - ${years[years.length - 1]}` : yearText}
+        </Text>
+      </View>
+    </Pressable>
+  );
 
   const monthSelector = (
     <Pressable
-      onPress={() =>
-        setCalendarView(calendarView === 'month' ? 'day' : 'month')
-      }
+      onPress={() => toggleView('month')}
       accessibilityRole="button"
       accessibilityLabel={currentMonthText}
     >
@@ -139,19 +108,17 @@ const Header: React.FC<HeaderProps> = ({ buttonPrevIcon, buttonNextIcon }) => {
     <>
       <View style={styles.selectorContainer}>
         {calendarView !== 'year' ? monthSelector : null}
-        {yearSelector()}
+        {yearSelector}
       </View>
-      {timePicker && mode === 'single' && calendarView !== 'year' ? (
+      {showTime ? (
         <Pressable
-          onPress={() =>
-            setCalendarView(calendarView === 'time' ? 'day' : 'time')
-          }
+          onPress={() => toggleView('time')}
           accessibilityRole="button"
-          accessibilityLabel={dayjs(date).format('HH:mm:ss')}
+          accessibilityLabel={timeText}
         >
           <View style={[styles.textContainer, theme?.headerTextContainerStyle]}>
             <Text style={[styles.text, theme?.headerTextStyle]}>
-              {dayjs(date).format('HH:mm:ss')}
+              {timeText}
             </Text>
           </View>
         </Pressable>

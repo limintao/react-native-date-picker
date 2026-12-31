@@ -39,6 +39,7 @@ const defaultOpacity = (x: number) => 3 ** -x;
 type Phase = 'idle' | 'dragging' | 'released' | 'momentum';
 type ScrollEvent = NativeSyntheticEvent<NativeScrollEvent>;
 const QUIET_MS = 160;
+const SNAP_TOLERANCE = 0.1;
 
 const WheelPicker: React.FC<Props> = ({
   value,
@@ -82,7 +83,8 @@ const WheelPicker: React.FC<Props> = ({
   );
   const previous = useRef({ valuesKey, itemHeight, visibleRest, value });
 
-  const clearTimer = useCallback(() => {
+  const cancelSettle = useCallback(() => {
+    epoch.current += 1;
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
   }, []);
@@ -96,7 +98,7 @@ const WheelPicker: React.FC<Props> = ({
   );
   const settle = useCallback(() => {
     if (phase.current === 'idle' || phase.current === 'dragging') return;
-    clearTimer();
+    cancelSettle();
     phase.current = 'idle';
     const current = latest.current;
     if (!current.options.length) return;
@@ -108,7 +110,7 @@ const WheelPicker: React.FC<Props> = ({
       )
     );
     const target = index * current.itemHeight;
-    if (Math.abs(offset.current - target) > 0.1) moveTo(target);
+    if (Math.abs(offset.current - target) > SNAP_TOLERANCE) moveTo(target);
     const next = current.options[index];
     if (
       next &&
@@ -118,15 +120,26 @@ const WheelPicker: React.FC<Props> = ({
       lastNotified.current = next.value;
       current.onChange(next.value);
     }
-  }, [clearTimer, moveTo]);
+  }, [cancelSettle, moveTo]);
   const scheduleSettle = useCallback(() => {
-    clearTimer();
+    cancelSettle();
     const token = epoch.current;
     timer.current = setTimeout(() => {
+      if (token !== epoch.current) return;
       timer.current = null;
-      if (token === epoch.current) settle();
+      if (Platform.OS !== 'android') return settle();
+
+      // Android scroll events can lag behind the native driver during a fling.
+      const y = offset.current;
+      const height = latest.current.itemHeight;
+      if (Math.abs(y - Math.round(y / height) * height) > SNAP_TOLERANCE)
+        return;
+      scrollY.stopAnimation((nativeY) => {
+        if (token === epoch.current && Math.abs(nativeY - y) <= SNAP_TOLERANCE)
+          settle();
+      });
     }, QUIET_MS);
-  }, [clearTimer, settle]);
+  }, [cancelSettle, scrollY, settle]);
 
   useLayoutEffect(() => {
     const old = previous.current;
@@ -140,8 +153,7 @@ const WheelPicker: React.FC<Props> = ({
       lastNotified.current = undefined;
       return;
     }
-    clearTimer();
-    epoch.current += 1;
+    cancelSettle();
     phase.current = 'idle';
     lastNotified.current = undefined;
     moveTo(selectedIndex * itemHeight);
@@ -151,17 +163,11 @@ const WheelPicker: React.FC<Props> = ({
     valuesKey,
     itemHeight,
     visibleRest,
-    clearTimer,
+    cancelSettle,
     moveTo,
   ]);
 
-  useEffect(
-    () => () => {
-      epoch.current += 1;
-      clearTimer();
-    },
-    [clearTimer]
-  );
+  useEffect(() => cancelSettle, [cancelSettle]);
 
   const onScroll = useMemo(
     () =>
@@ -223,8 +229,7 @@ const WheelPicker: React.FC<Props> = ({
           if (phase.current === 'idle') moveTo(offset.current);
         }}
         onScrollBeginDrag={() => {
-          clearTimer();
-          epoch.current += 1;
+          cancelSettle();
           phase.current = 'dragging';
           lastNotified.current = undefined;
         }}
@@ -232,13 +237,13 @@ const WheelPicker: React.FC<Props> = ({
           if (phase.current !== 'dragging') return;
           offset.current = event.nativeEvent.contentOffset.y;
           phase.current = 'released';
-          scheduleSettle();
+          if (Platform.OS !== 'android') scheduleSettle();
         }}
         onMomentumScrollBegin={() => {
           if (phase.current !== 'released') return;
-          clearTimer();
           phase.current = 'momentum';
-          scheduleSettle();
+          if (Platform.OS === 'android') cancelSettle();
+          else scheduleSettle();
         }}
         onMomentumScrollEnd={(event) => {
           if (phase.current !== 'released' && phase.current !== 'momentum')

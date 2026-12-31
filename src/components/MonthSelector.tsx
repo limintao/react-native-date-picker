@@ -1,11 +1,11 @@
 import React from 'react';
 import { Text, View, Pressable, StyleSheet } from 'react-native';
 import { useCalendarContext } from '../CalendarContext';
-import { getParsedDate, getMonths } from '../utils';
+import { getMonths } from '../utils';
 
 const MonthSelector: React.FC = () => {
-  const { currentDate, onSelectMonth, theme } = useCalendarContext();
-  const { month } = getParsedDate(currentDate);
+  const { visibleMonth, selectPage, theme } = useCalendarContext();
+  const month = visibleMonth.month();
 
   return (
     <View style={styles.container}>
@@ -28,7 +28,7 @@ const MonthSelector: React.FC = () => {
             <Pressable
               key={index}
               style={styles.monthCell}
-              onPress={() => onSelectMonth(index)}
+              onPress={() => selectPage('month', index)}
               accessibilityRole="button"
               accessibilityLabel={item}
             >

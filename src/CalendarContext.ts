@@ -1,29 +1,20 @@
 import { createContext, useContext } from 'react';
-import { CalendarViews } from './enums';
-import type {
-  DateType,
-  DatePickerBaseProps,
-  CalendarThemeProps,
-} from './types';
+import type { Dayjs } from 'dayjs';
+import type { CalendarNavigation } from './useCalendarNavigation';
+import type { DatePickerBaseProps, CalendarThemeProps } from './types';
 
-export interface CalendarContextType extends DatePickerBaseProps {
+export interface CalendarContextType
+  extends DatePickerBaseProps, CalendarNavigation {
   locale: string | ILocale;
   displayFullDays: boolean;
   firstDayOfWeek: number;
   theme: CalendarThemeProps;
-  calendarView: CalendarViews;
-  currentDate: DateType; // used for latest state of calendar based on Month and Year
-  currentYear: number;
-  setCalendarView: (value: CalendarViews) => void;
-  onSelectDate: (date: DateType) => void;
+  timeDate: Dayjs; // Selected day or the bounded default for time editing.
+  onSelectDate: (date: string) => void;
   onSelectDatePart: (
-    part: 'date' | 'hour' | 'minute' | 'second',
+    part: 'year' | 'month' | 'date' | 'hour' | 'minute' | 'second',
     value: number
   ) => void;
-  onSelectMonth: (month: number) => void;
-  onSelectYear: (year: number) => void;
-  onChangeMonth: (value: number) => void;
-  onChangeYear: (value: number) => void;
 }
 
 const CalendarContext = createContext({} as CalendarContextType);

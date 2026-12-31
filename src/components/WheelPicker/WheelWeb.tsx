@@ -6,6 +6,7 @@ import { useCalendarContext } from '../../CalendarContext';
 
 interface WheelProps {
   value: number | string;
+  circular?: boolean;
   onChange?: (value: number | string) => void;
   items: PickerOption[];
 }
@@ -22,7 +23,12 @@ const browserStyle = {
 } as unknown as import('react-native').ViewStyle;
 type WheelEventLike = { deltaY: number; preventDefault: () => void };
 
-const WheelWeb: React.FC<WheelProps> = ({ value, onChange = noop, items }) => {
+const WheelWeb: React.FC<WheelProps> = ({
+  value,
+  onChange = noop,
+  items,
+  circular = items.length >= 5,
+}) => {
   const { theme } = useCalendarContext();
   const selected = Math.max(
     0,
@@ -33,7 +39,6 @@ const WheelWeb: React.FC<WheelProps> = ({ value, onChange = noop, items }) => {
   const base = useRef(selected);
   const active = useRef(false);
   const lastEmitted = useRef<number | string | undefined>(undefined);
-  const circular = items.length >= 5;
   const key = JSON.stringify(
     items.map((item) => [typeof item.value, item.value])
   );

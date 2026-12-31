@@ -6,13 +6,19 @@ import { PickerOption } from '../../types';
 
 interface WheelProps {
   value: number;
+  circular?: boolean;
   onChange?: (value: number) => void;
   items: Array<PickerOption>;
 }
 
 const Wheel: React.FC<WheelProps> = (props) => {
   const Component = Platform.OS === 'web' ? WheelWeb : WheelNative;
-  return <Component {...props} />;
+  return (
+    <Component
+      {...props}
+      onChange={(value: number | string) => props.onChange?.(Number(value))}
+    />
+  );
 };
 
 export default memo(Wheel);

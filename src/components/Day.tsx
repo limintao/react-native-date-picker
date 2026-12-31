@@ -14,9 +14,12 @@ interface Props extends Omit<IDayObject, 'day'> {
   height?: number;
 }
 
+function dayCellStyle(height?: number) {
+  return height ? [styles.dayCell, { height: height / 7 }] : styles.dayCell;
+}
+
 function EmptyDayPure({ height }: { height?: number }) {
-  const style = styles(height || CONTAINER_HEIGHT);
-  return <View style={style.dayCell} />;
+  return <View style={dayCellStyle(height)} />;
 }
 
 export const EmptyDay = memo(EmptyDayPure);
@@ -82,20 +85,18 @@ const Day: React.FC<Props> = ({
   const rangeRootBackground =
     selectedRangeBackgroundColor ?? addColorAlpha(selectedItemColor!, 0.15);
 
-  const style = styles(height || CONTAINER_HEIGHT);
-
   return (
-    <View style={style.dayCell}>
+    <View style={dayCellStyle(height)}>
       {inRange && !isCrop ? (
         <View
-          style={[style.rangeRoot, { backgroundColor: rangeRootBackground }]}
+          style={[styles.rangeRoot, { backgroundColor: rangeRootBackground }]}
         />
       ) : null}
 
       {isCrop && leftCrop ? (
         <View
           style={[
-            style.rangeRoot,
+            styles.rangeRoot,
             {
               left: '50%',
               backgroundColor: rangeRootBackground,
@@ -107,7 +108,7 @@ const Day: React.FC<Props> = ({
       {isCrop && rightCrop ? (
         <View
           style={[
-            style.rangeRoot,
+            styles.rangeRoot,
             {
               right: '50%',
               backgroundColor: rangeRootBackground,
@@ -120,16 +121,16 @@ const Day: React.FC<Props> = ({
         disabled={disabled}
         onPress={disabled ? undefined : onPress}
         style={[
-          style.dayContainer,
+          styles.dayContainer,
           containerStyle,
           todayItemStyle,
           activeItemStyle,
-          disabled && style.disabledDay,
+          disabled && styles.disabledDay,
         ]}
         accessibilityRole="button"
         accessibilityLabel={text}
       >
-        <View style={[style.dayTextContainer]}>
+        <View style={[styles.dayTextContainer]}>
           <Text style={[textStyle]}>{text}</Text>
         </View>
       </Pressable>
@@ -137,37 +138,36 @@ const Day: React.FC<Props> = ({
   );
 };
 
-const styles = (height: number) =>
-  StyleSheet.create({
-    dayCell: {
-      position: 'relative',
-      flexBasis: '14.285714%',
-      flexGrow: 0,
-      flexShrink: 0,
-      height: height / 7,
-    },
-    dayContainer: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      margin: 1.5,
-      borderRadius: 100,
-    },
-    dayTextContainer: {
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    disabledDay: {
-      opacity: 0.3,
-    },
-    rangeRoot: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      top: 2,
-      bottom: 2,
-    },
-  });
+const styles = StyleSheet.create({
+  dayCell: {
+    position: 'relative',
+    flexBasis: '14.285714%',
+    flexGrow: 0,
+    flexShrink: 0,
+    height: CONTAINER_HEIGHT / 7,
+  },
+  dayContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    margin: 1.5,
+    borderRadius: 100,
+  },
+  dayTextContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  disabledDay: {
+    opacity: 0.3,
+  },
+  rangeRoot: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 2,
+    bottom: 2,
+  },
+});
 
 const customComparator = (
   prevProps: Readonly<Props>,

@@ -1,16 +1,13 @@
-import { useMemo, useCallback } from 'react';
+import { useMemo } from 'react';
 import { Text, View, StyleSheet } from 'react-native';
 import dayjs from 'dayjs';
 import { useCalendarContext } from '../CalendarContext';
 import {
-  getParsedDate,
   getMonthDays,
   getWeekdaysMin,
   getDaysInMonth,
   areDatesOnSameDay,
   isDateBetween,
-  getDate,
-  getFormatted,
 } from '../utils';
 import Day, { EmptyDay } from './Day';
 
@@ -21,7 +18,7 @@ const DaySelector: React.FC = () => {
     startDate,
     endDate,
     dates,
-    currentDate,
+    visibleMonth,
     onSelectDate,
     displayFullDays,
     minDate,
@@ -31,130 +28,113 @@ const DaySelector: React.FC = () => {
     height,
   } = useCalendarContext();
 
-  const { year, month, hour, minute, second } = getParsedDate(currentDate);
+  const daysGrid = useMemo(() => {
+    const today = new Date();
 
-  const daysGrid = useMemo(
-    () => {
-      const today = new Date();
-
-      const { fullDaysInMonth } = getDaysInMonth(
-        currentDate,
-        displayFullDays,
-        firstDayOfWeek
-      );
-
-      return getMonthDays(
-        currentDate,
-        displayFullDays,
-        minDate,
-        maxDate,
-        firstDayOfWeek
-      ).map((day, index) => {
-        if (day) {
-          let leftCrop = day.dayOfMonth === 1;
-          let rightCrop = day.dayOfMonth === fullDaysInMonth;
-
-          const isFirstDayOfMonth = day.dayOfMonth === 1;
-          const isLastDayOfMonth = day.dayOfMonth === fullDaysInMonth;
-
-          const isToday = areDatesOnSameDay(day.date, today);
-          let inRange = false;
-          let isSelected = false;
-
-          if (mode === 'range') {
-            rightCrop = false;
-            const selectedStartDay = areDatesOnSameDay(day.date, startDate);
-            const selectedEndDay = areDatesOnSameDay(day.date, endDate);
-            isSelected = selectedStartDay || selectedEndDay;
-            inRange = isDateBetween(day.date, {
-              startDate,
-              endDate,
-            });
-            if (selectedStartDay) leftCrop = true;
-
-            if (selectedEndDay) rightCrop = true;
-
-            if (index % 7 === 0 && !selectedStartDay) leftCrop = false;
-
-            if (index % 7 === 6 && !selectedEndDay) rightCrop = false;
-
-            if (
-              (isFirstDayOfMonth && selectedEndDay) ||
-              (isLastDayOfMonth && selectedStartDay)
-            )
-              inRange = false;
-          } else if (mode === 'multiple') {
-            const safeDates = dates || [];
-            isSelected = safeDates.some((d) => areDatesOnSameDay(day.date, d));
-
-            const yesterday = dayjs(day.date).add(-1, 'day');
-            const tomorrow = dayjs(day.date).add(1, 'day');
-
-            const yesterdaySelected = safeDates.some((d) =>
-              areDatesOnSameDay(d, yesterday)
-            );
-            const tomorrowSelected = safeDates.some((d) =>
-              areDatesOnSameDay(d, tomorrow)
-            );
-
-            if (isSelected) {
-              if (tomorrowSelected && yesterdaySelected) inRange = true;
-
-              if (tomorrowSelected && !yesterdaySelected) {
-                inRange = true;
-                leftCrop = true;
-              }
-
-              if (yesterdaySelected && !tomorrowSelected) {
-                inRange = true;
-                rightCrop = true;
-              }
-
-              if (isFirstDayOfMonth && !tomorrowSelected) inRange = false;
-
-              if (isLastDayOfMonth && !yesterdaySelected) inRange = false;
-
-              if (inRange && !leftCrop && !rightCrop) isSelected = false;
-            }
-          } else if (mode === 'single')
-            isSelected = areDatesOnSameDay(day.date, date);
-
-          return {
-            ...day,
-            isToday,
-            isSelected,
-            inRange,
-            leftCrop,
-            rightCrop,
-          };
-        } else return null;
-      });
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      mode,
-      month,
-      year,
+    const { fullDaysInMonth } = getDaysInMonth(
+      visibleMonth,
       displayFullDays,
-      firstDayOfWeek,
+      firstDayOfWeek
+    );
+
+    return getMonthDays(
+      visibleMonth,
+      displayFullDays,
       minDate,
       maxDate,
-      date,
-      startDate,
-      endDate,
-      dates,
-      currentDate,
-    ]
-  );
+      firstDayOfWeek
+    ).map((day, index) => {
+      if (day) {
+        let leftCrop = day.dayOfMonth === 1;
+        let rightCrop = day.dayOfMonth === fullDaysInMonth;
 
-  const handleSelectDate = useCallback(
-    (dateStr: string) => {
-      const newDate = getDate(dateStr).hour(hour).minute(minute).second(second);
+        const isFirstDayOfMonth = day.dayOfMonth === 1;
+        const isLastDayOfMonth = day.dayOfMonth === fullDaysInMonth;
 
-      onSelectDate(getFormatted(newDate));
-    },
-    [onSelectDate, hour, minute, second]
-  );
+        const isToday = areDatesOnSameDay(day.date, today);
+        let inRange = false;
+        let isSelected = false;
+
+        if (mode === 'range') {
+          rightCrop = false;
+          const selectedStartDay = areDatesOnSameDay(day.date, startDate);
+          const selectedEndDay = areDatesOnSameDay(day.date, endDate);
+          isSelected = selectedStartDay || selectedEndDay;
+          inRange = isDateBetween(day.date, {
+            startDate,
+            endDate,
+          });
+          if (selectedStartDay) leftCrop = true;
+
+          if (selectedEndDay) rightCrop = true;
+
+          if (index % 7 === 0 && !selectedStartDay) leftCrop = false;
+
+          if (index % 7 === 6 && !selectedEndDay) rightCrop = false;
+
+          if (
+            (isFirstDayOfMonth && selectedEndDay) ||
+            (isLastDayOfMonth && selectedStartDay)
+          )
+            inRange = false;
+        } else if (mode === 'multiple') {
+          const safeDates = dates || [];
+          isSelected = safeDates.some((d) => areDatesOnSameDay(day.date, d));
+
+          const yesterday = dayjs(day.date).add(-1, 'day');
+          const tomorrow = dayjs(day.date).add(1, 'day');
+
+          const yesterdaySelected = safeDates.some((d) =>
+            areDatesOnSameDay(d, yesterday)
+          );
+          const tomorrowSelected = safeDates.some((d) =>
+            areDatesOnSameDay(d, tomorrow)
+          );
+
+          if (isSelected) {
+            if (tomorrowSelected && yesterdaySelected) inRange = true;
+
+            if (tomorrowSelected && !yesterdaySelected) {
+              inRange = true;
+              leftCrop = true;
+            }
+
+            if (yesterdaySelected && !tomorrowSelected) {
+              inRange = true;
+              rightCrop = true;
+            }
+
+            if (isFirstDayOfMonth && !tomorrowSelected) inRange = false;
+
+            if (isLastDayOfMonth && !yesterdaySelected) inRange = false;
+
+            if (inRange && !leftCrop && !rightCrop) isSelected = false;
+          }
+        } else if (mode === 'single')
+          isSelected = areDatesOnSameDay(day.date, date);
+
+        return {
+          ...day,
+          isToday,
+          isSelected,
+          inRange,
+          leftCrop,
+          rightCrop,
+        };
+      } else return null;
+    });
+  }, [
+    mode,
+    displayFullDays,
+    firstDayOfWeek,
+    minDate,
+    maxDate,
+    date,
+    startDate,
+    endDate,
+    dates,
+    visibleMonth,
+  ]);
 
   return (
     <View style={styles.container}>
@@ -180,7 +160,7 @@ const DaySelector: React.FC = () => {
               inRange={day.inRange}
               leftCrop={day.leftCrop}
               rightCrop={day.rightCrop}
-              onSelectDate={handleSelectDate}
+              onSelectDate={onSelectDate}
               height={height}
             />
           ) : (
